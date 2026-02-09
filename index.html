@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="ko">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Worship Flow - 컨트롤러</title>
+    <link rel="stylesheet" href="style.css" />
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600&family=Noto+Sans+KR:wght@300;400;700&display=swap"
+        rel="stylesheet">
+    <script src="https://unpkg.com/@phosphor-icons/web"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/Sortable/1.15.0/Sortable.min.js"></script>
+    <!-- Add SortableJS for Drag n Drop -->
+</head>
+
+<body>
+    <div class="background-mesh"></div>
+
+    <div class="app-container">
+        <!-- Sidebar -->
+        <aside class="sidebar glass-panel">
+            <div class="brand">
+                <i class="ph ph-music-notes-simple"></i>
+                <h1>Worship Flow <span style="opacity:0.5; font-size:0.5em; vertical-align:middle;">CONTROLLER</span>
+                </h1>
+            </div>
+
+            <!-- Song List (Playlist) -->
+            <div class="control-group playlist-group">
+                <div class="group-header">
+                    <h3><i class="ph ph-playlist"></i> 찬양 콘티 (드래그로 순서변경)</h3>
+                    <div class="header-actions">
+                        <button id="loadSongBtn" class="icon-btn" title="저장된 찬양 불러오기"><i
+                                class="ph ph-folder-open"></i></button>
+                        <button id="saveSongBtn" class="icon-btn" title="현재 찬양 저장"><i
+                                class="ph ph-floppy-disk"></i></button>
+                        <button id="addSongBtn" class="icon-btn" title="새 곡 추가"><i class="ph ph-plus"></i></button>
+                    </div>
+                </div>
+                <div id="songList" class="song-list">
+                    <!-- Songs will be injected here -->
+                </div>
+            </div>
+
+            <div class="divider"></div>
+
+            <div class="control-group">
+                <h3><i class="ph ph-file-text"></i> 현재 곡 가사 편집</h3>
+
+                <div class="tab-container">
+                    <button class="tab-btn active" onclick="switchTab('manual')">수동</button>
+                    <button class="tab-btn" onclick="switchTab('ai-ocr')">AI 악보</button>
+                    <button class="tab-btn" onclick="switchTab('ai-youtube')">AI 영상</button>
+                </div>
+
+                <div id="tab-manual" class="tab-content active">
+                    <textarea id="lyricsInput" placeholder="가사를 입력하세요..."></textarea>
+                </div>
+
+                <div id="tab-ai-ocr" class="tab-content">
+                    <div class="file-upload-box" id="ocrDropZone">
+                        <i class="ph ph-robot"></i>
+                        <p>악보 이미지 (Gemini Vision)</p>
+                        <input type="file" id="ocrUpload" accept="image/*" hidden>
+                    </div>
+                </div>
+
+                <div id="tab-ai-youtube" class="tab-content">
+                    <div class="input-with-icon">
+                        <i class="ph ph-youtube-logo"></i>
+                        <input type="text" id="youtubeUrl" placeholder="유튜브 링크">
+                    </div>
+                    <button class="action-btn" id="fetchYoutubeBtn">
+                        <i class="ph ph-sparkle"></i> AI 가사 추출
+                    </button>
+                </div>
+            </div>
+
+            <div class="control-group">
+                <h3><i class="ph ph-paint-brush"></i> 스타일 설정</h3>
+
+                <label>배경</label>
+                <div class="bg-options">
+                    <div class="bg-option" style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);"
+                        data-type="gradient" data-val="linear-gradient(135deg, #667eea 0%, #764ba2 100%)"></div>
+                    <div class="bg-option" style="background: linear-gradient(to right, #4facfe 0%, #00f2fe 100%);"
+                        data-type="gradient" data-val="linear-gradient(to right, #4facfe 0%, #00f2fe 100%)"></div>
+                    <div class="bg-option" style="background: #222;" data-type="color" data-val="#222"></div>
+                    <!-- Expanded Presets -->
+                    <div class="bg-option" style="background: linear-gradient(135deg, #1e3c72 0%, #2a5298 100%);"
+                        data-type="gradient" data-val="linear-gradient(135deg, #1e3c72 0%, #2a5298 100%)" title="딥 블루">
+                    </div>
+                    <div class="bg-option" style="background: linear-gradient(135deg, #303030 0%, #434343 100%);"
+                        data-type="gradient" data-val="linear-gradient(135deg, #303030 0%, #434343 100%)"
+                        title="모던 그레이"></div>
+
+                    <!-- Custom Color Button (Prompt Mode) -->
+                    <div class="custom-color-btn" id="customColorBtn" title="색상 코드 직접 입력 (#000000)">
+                        <i class="ph ph-palette"></i>
+                    </div>
+                    <label class="bg-option add-img-btn" for="bgUpload" title="배경 이미지">
+                        <i class="ph ph-image"></i>
+                        <input type="file" id="bgUpload" accept="image/*" hidden>
+                    </label>
+                    <label class="bg-option add-img-btn" for="bgVideoUpload" title="배경 동영상 (.mp4)">
+                        <i class="ph ph-video-camera"></i>
+                        <input type="file" id="bgVideoUpload" accept="video/mp4,video/webm" hidden>
+                    </label>
+                </div>
+                <!-- Background Dim Option -->
+                <div class="style-control-row" style="margin-bottom: 15px;">
+                    <div
+                        style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 5px;">
+                        <label for="bgDimSlider"
+                            style="font-size: 0.9rem; color: rgba(255,255,255,0.8); cursor: pointer;">배경 어둡기
+                            (이미지)</label>
+                        <span id="bgDimDisplay" style="font-size: 0.8rem; color: #a78bfa; font-weight: bold;">0%</span>
+                    </div>
+                    <input type="range" id="bgDimSlider" min="0" max="90" value="0" step="5"
+                        style="width: 100%; cursor: pointer;">
+                </div>
+                <button class="recommend-btn mini" id="recommendBtn">
+                    <i class="ph ph-magic-wand"></i> 분위기 추천
+                </button>
+
+                <div class="slider-container" style="margin-top:10px;">
+                    <label>폰트 크기 <span id="fontSizeDisplay">4vw</span></label>
+                    <input type="range" id="fontSizeSlider" min="2" max="10" step="0.5" value="4">
+                </div>
+            </div>
+
+            <div class="control-group bottom-action">
+                <button class="present-btn secondary" id="fullscreenBtn">
+                    <i class="ph ph-monitor"></i> 전체화면
+                </button>
+                <button class="present-btn" id="openProjectorBtn">
+                    <i class="ph ph-desktop"></i> 확장 화면 열기
+                </button>
+            </div>
+        </aside>
+
+        <!-- Main Preview / Controller Stage -->
+        <main class="controller-stage">
+
+            <div class="main-preview-area">
+                <div class="monitor-container">
+                    <div class="monitor-label">현재 화면 (Live)</div>
+                    <div class="preview-stage live-preview" id="livePreviewStage"
+                        style="position: relative; overflow: hidden;">
+                        <video id="liveBgVideo1" class="bg-media" muted playsinline
+                            style="display:none; position: absolute; top: 0; left: 0; width: 100%; height: 100%; object-fit: cover; z-index: 0;"></video>
+                        <video id="liveBgVideo2" class="bg-media" muted playsinline
+                            style="display:none; position: absolute; top: 0; left: 0; width: 100%; height: 100%; object-fit: cover; z-index: 0;"></video>
+                        <div id="liveBgOverlay" class="bg-overlay"
+                            style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; z-index: 1; pointer-events: none;">
+                        </div>
+                        <div class="slide-content" id="liveSlideContent" style="position: relative; z-index: 2;">
+                            <span class="placeholder-text">준비됨</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Slide Thumbnails Strip -->
+                <div class="slide-thumbnails-container">
+                    <div class="slide-thumbnails" id="slideThumbnails">
+                        <!-- Thumbnails will be injected here -->
+                    </div>
+                </div>
+            </div>
+
+            <div class="side-preview-area">
+                <div class="monitor-container small">
+                    <div class="monitor-label">다음 화면 (Next)</div>
+                    <div class="preview-stage next-preview" id="nextPreviewStage">
+                        <div class="slide-content" id="nextSlideContent">
+                            <span class="placeholder-text" style="font-size:0.8rem;">Next</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="controls-overlay static">
+                <div class="song-info">
+                    <span id="currentSongOrder">1/1</span>
+                    <span id="currentSongTitle" class="title">Song Title</span>
+                </div>
+                <div class="nav-buttons huge">
+                    <button class="nav-btn" id="prevSlide"><i class="ph ph-caret-left"></i></button>
+                    <button class="nav-btn" id="nextSlide"><i class="ph ph-caret-right"></i></button>
+                </div>
+                <div class="helper-text">Spacebar 또는 화살표 키로 제어</div>
+            </div>
+
+        </main>
+    </div>
+
+    <!-- Recommendation Modal -->
+    <div class="modal-overlay hidden" id="recommendModal">
+        <div class="modal glass-panel">
+            <h3>추천 배경 테마</h3>
+            <div class="theme-grid">
+                <button class="theme-btn" data-theme="worship">🙌 경배와 찬양</button>
+                <button class="theme-btn" data-theme="calm">🕊 잔잔한 기도</button>
+                <button class="theme-btn" data-theme="joy">🎉 기쁨과 감사</button>
+                <button class="theme-btn" data-theme="blood">✝️ 보혈과 십자가</button>
+            </div>
+            <button class="close-modal" id="closeModal">닫기</button>
+        </div>
+    </div>
+
+    <!-- Saved Songs Modal -->
+    <div class="modal-overlay hidden" id="savedSongsModal">
+        <div class="modal glass-panel saved-songs-modal">
+            <div class="modal-header">
+                <h3><i class="ph ph-folder-open"></i> 저장된 찬양 목록</h3>
+                <button class="close-modal-btn" id="closeSavedSongsModal"><i class="ph ph-x"></i></button>
+            </div>
+            <div class="saved-songs-list" id="savedSongsList">
+                <!-- Songs will be loaded here -->
+                <p class="empty-message">저장된 찬양이 없습니다.</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Spinner Overlay -->
+    <div id="loadingOverlay" class="loading-overlay hidden">
+        <div class="spinner"></div>
+        <p id="loadingText">AI 처리중...</p>
+    </div>
+
+    <script src="script.js"></script>
+</body>
+
+</html>

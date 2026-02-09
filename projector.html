@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="ko">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Worship Flow - Projector View</title>
+    <link rel="stylesheet" href="style.css" />
+    <link
+        href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600&family=Noto+Sans+KR:wght@300;400;700&display=swap"
+        rel="stylesheet">
+    <style>
+        /* Projector specific overrides */
+        body {
+            overflow: hidden;
+            background: #000;
+            cursor: none;
+            /* Hide cursor for presentation */
+        }
+
+        .projector-stage {
+            width: 100vw;
+            height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background-size: cover;
+            background-position: center;
+            transition: background-image 0.5s ease;
+        }
+
+        #slideContent {
+            text-align: center;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 5%;
+            text-shadow: 0 4px 20px rgba(0, 0, 0, 0.8);
+        }
+
+        #slideContent p {
+            line-height: 1.4;
+            font-weight: 700;
+            color: white;
+            white-space: pre-wrap;
+            margin: 0;
+        }
+    </style>
+</head>
+
+<body>
+    <div id="stage" class="projector-stage" style="position: relative; isolation: isolate;">
+        <video id="bgVideo1"
+            style="position: absolute; top:0; left:0; width:100%; height:100%; object-fit:cover; z-index:0; display:none;"
+            muted playsinline></video>
+        <video id="bgVideo2"
+            style="position: absolute; top:0; left:0; width:100%; height:100%; object-fit:cover; z-index:0; display:none;"
+            muted playsinline></video>
+        <div id="bgOverlay" style="position: absolute; top:0; left:0; width:100%; height:100%; z-index:1;"></div>
+        <div id="slideContent"
+            style="position: relative; z-index:2; width:100%; height:100%; display:flex; flex-direction:column; align-items:center; justify-content:center;">
+        </div>
+    </div>
+
+    <script>
+        const stage = document.getElementById('stage');
+        const content = document.getElementById('slideContent');
+        const bgVideo1 = document.getElementById('bgVideo1');
+        const bgVideo2 = document.getElementById('bgVideo2');
+        const bgOverlay = document.getElementById('bgOverlay');
+
+        // --- Seamless Loop Logic ---
+        // --- Seamless Loop Logic ---
+        // --- Seamless Loop Logic ---
+        class SeamlessLooper {
+            constructor(v1, v2) {
+                this.v1 = v1;
+                this.v2 = v2;
+                this.active = v1;
+                this.inactive = v2;
+                this.src = '';
+                this.rafId = null;
+                this.timerId = null;
+                this.isPreparing = false;
+            }
+
+            setSrc(src) {
+                if (this.src === src) return;
+                this.src = src;
+                this.v1.src = src;
+                this.v2.src = src;
+                this.v1.load();
+                this.v2.load();
+
+                // Reset state
+                this.active = this.v1;
+                this.inactive = this.v2;
+                this.active.currentTime = 0;
+                this.isPreparing = false;
+            }
+
+            restart() {
+                this.active.currentTime = 0;
+                if (this.active.paused) {
+                    this.active.play().catch(e => { });
+                }
+                this.startLoopCheck();
+            }
+
+            play() {
+                // Ensure both are part of layout
+                this.v1.style.display = 'block';
+                this.v2.style.display = 'block';
+
+                // Set Initial Visibility
+                this.active.style.opacity = '1';
+                this.active.style.zIndex = '1';
+
+                this.inactive.style.opacity = '0'; // Hide inactive
+                this.inactive.style.zIndex = '0';
+                this.inactive.pause();
+
+                if (this.active.paused) {
+                    this.active.play().catch(e => { });
+                }
+                this.startLoopCheck();
+            }
+
+            stop() {
+                this.v1.pause();
+                this.v2.pause();
+                this.v1.style.display = 'none';
+                this.v2.style.display = 'none';
+                cancelAnimationFrame(this.rafId);
+                clearTimeout(this.timerId);
+            }
+
+            startLoopCheck() {
+                cancelAnimationFrame(this.rafId);
+                clearTimeout(this.timerId);
+
+                const loop = () => {
+                    if (!this.active.paused && this.active.duration) {
+                        const timeLeft = this.active.duration - this.active.currentTime;
+
+                        // Optimization: Low frequency check if far from end (> 2s left)
+                        if (timeLeft > 2.0) {
+                            this.timerId = setTimeout(() => {
+                                this.rafId = requestAnimationFrame(loop);
+                            }, 1000);
+                            return;
+                        }
+
+                        // Precise Check (< 2s left)
+
+                        // Phase 1: Pre-roll (0.5s before end)
+                        if (timeLeft < 0.5 && !this.isPreparing) {
+                            this.inactive.currentTime = 0;
+                            this.inactive.play().catch(e => { });
+                            this.isPreparing = true;
+                        }
+
+                        // Phase 2: Swap (0.1s before end)
+                        if (timeLeft < 0.1) {
+                            this.swap();
+                            // Pause check loop briefly to allow swap to settle
+                            this.timerId = setTimeout(() => {
+                                this.rafId = requestAnimationFrame(loop);
+                            }, 1000);
+                            return;
+                        }
+                    }
+                    this.rafId = requestAnimationFrame(loop);
+                };
+                this.rafId = requestAnimationFrame(loop);
+            }
+
+            swap() {
+                // Swap References
+                const temp = this.active;
+                this.active = this.inactive;
+                this.inactive = temp;
+
+                // Swap Visibility (Instant Cut)
+                this.active.style.zIndex = '1';
+                this.active.style.opacity = '1';
+
+                this.inactive.style.zIndex = '0';
+                this.inactive.style.opacity = '0';
+
+                this.isPreparing = false;
+
+                // Stop the old video after a short delay
+                setTimeout(() => {
+                    this.inactive.pause();
+                }, 500);
+            }
+        }
+
+        const looper = new SeamlessLooper(bgVideo1, bgVideo2);
+        const channel = new BroadcastChannel('worship_presentation_channel');
+
+        // Request Sync
+        channel.postMessage({ type: 'PROJECTOR_HELLO' });
+
+        channel.onmessage = (event) => {
+            const { type, data } = event.data;
+            if (type === 'UPDATE_SLIDE') {
+                const { html, background, fontSize, isImage, isVideo, opacity, forceReset } = data;
+
+                // Content Update
+                content.innerHTML = html;
+                content.style.fontSize = fontSize + 'vw';
+                content.style.lineHeight = '1.3';
+
+                // Video Background Logic
+                if (isVideo) {
+                    looper.setSrc(background);
+                    if (forceReset) {
+                        looper.restart();
+                    } else {
+                        looper.play();
+                    }
+
+                    // Clear CSS background on stage
+                    stage.style.background = 'black';
+                    stage.style.backgroundImage = 'none';
+
+                    // Apply Dim Overlay
+                    if (opacity > 0) {
+                        bgOverlay.style.background = `rgba(0,0,0,${opacity})`;
+                    } else {
+                        bgOverlay.style.background = 'transparent';
+                    }
+                }
+                else {
+                    looper.stop();
+                    bgOverlay.style.background = 'transparent';
+
+                    // Apply standard background
+                    stage.style.background = background;
+
+                    // If simple image URL, ensure cover
+                    if (isImage && !background.includes('linear-gradient')) {
+                        stage.style.backgroundSize = 'cover';
+                        stage.style.backgroundRepeat = 'no-repeat';
+                        stage.style.backgroundPosition = 'center';
+                    }
+                }
+            }
+        };
+
+        // Notify controller we are ready (optional, nice for sync)
+        channel.postMessage({ type: 'PROJECTOR_READY' });
+
+        // Double click to toggle fullscreen
+        document.body.addEventListener('dblclick', () => {
+            if (!document.fullscreenElement) {
+                document.body.requestFullscreen();
+            } else {
+                document.exitFullscreen();
+            }
+        });
+
+        // Keyboard control from projector window
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'ArrowRight' || e.key === ' ') {
+                e.preventDefault();
+                channel.postMessage({ type: 'NEXT_SLIDE' });
+            } else if (e.key === 'ArrowLeft') {
+                e.preventDefault();
+                channel.postMessage({ type: 'PREV_SLIDE' });
+            } else if (e.key === 'Escape') {
+                if (document.fullscreenElement) {
+                    document.exitFullscreen();
+                }
+            }
+        });
+    </script>
+</body>
+
+</html>
